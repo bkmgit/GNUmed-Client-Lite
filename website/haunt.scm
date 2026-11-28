@@ -82,8 +82,9 @@
          " through the "
          (a (@ (href "https://nlnet.nl/project/F-Droid-LambdaNative/"))
             "LambdaNative F-Droid integration project")
-         "."))))
+         ".")
       (p  (img (@ (src "static/images/NLnetLogo.png"))))
+      )))
 
 (site #:title "GNUmed Client Lite"
       #:domain "bkmgit.github.io"

@@ -1,0 +1,125 @@
+name: fedora-build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    name: fedora
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+
+    steps:
+    - uses: actions/checkout@v7
+    - run: cat /etc/os-release
+    - name: install dependencies
+      run: |
+       dnf -y install alsa-lib-devel ant autoconf automake bc cmake curl
+       dnf -y install gambit-c gcc15 gcc15-c++ git grep ImageMagick-devel
+       dnf -y install java-25-openjdk-devel libtool libXext-devel make
+       dnf -y install mesa-libGL-devel mesa-libGLU-devel netpbm-devel patch
+       dnf -y install perl-FindBin perl-Time-Piece portaudio python3-sdkmanager
+       dnf -y install sed tar tcl-devel texlive which wget zip
+    - name: Get LambdaNative
+      run: |
+       git clone https://github.com/bkmgit/lambdanative
+    - name: setup android
+      run: |
+       # https://stackoverflow.com/a/77215395
+       # https://computingforgeeks.com/install-and-use-android-studio-on-fedora/
+       mkdir -p /home/build/android-sdk
+       export ANDROID_HOME=/home/build/android-sdk
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk "platforms;android-28"
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk "build-tools;29.0.3"
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk "tools"
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk "extras;android;m2repository"
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk "ndk;30.0.16248370"
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk "platform-tools"
+       echo yes | sdkmanager --sdk_root=/home/build/android-sdk --licenses
+       # https://coderwall.com/p/r09hoq/android-generate-release-debug-keystores
+       # https://stackoverflow.com/a/13578480
+       keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -noprompt -dname "CN=Unknown, OU=Unknown, O=Unknown, L=Unknown, S=Unknown, C=Unknown"
+    - name: prepare lambdanative
+      working-directory: lambdanative
+      run : |
+       cp SETUP.template SETUP
+       sed -i 's/ANDROIDAPI=21/ANDROIDAPI=28/g' SETUP
+       sed -i 's|/usr/local/android-sdk-*|/home/build/android-sdk|g' SETUP
+       sed -i 's|/usr/local/android-ndk-*|/home/build/android-sdk/ndk/30.0.16248370|g' SETUP
+       cp PROFILE.template PROFILE
+       sed -i 's|SYS_ANDROIDPW="yoursecrethere"|SYS_ANDROIDPW="android"|g' PROFILE
+       sed -i 's|SYS_CC="gcc $SYS|SYS_CC="gcc-15 $SYS|g' targets/linux/host_linux
+       sed -i 's|SYS_CXX="g++ $SYS|SYS_CXX="g++-15 $SYS|g' targets/linux/host_linux
+       sed -i 's|gcc -Werror|gcc-15 -Werror|g' targets/linux/check-libraries
+    - name: Copy  App
+      run: cp -r GNUmedClientLite lambdanative/apps/
+    - name: android builds
+      working-directory: lambdanative
+      run: |
+       # Fedora only provides Python3
+       sed -i 's/python/python3/g' targets/android/check-tools
+       # Make directory to avoid errors during build
+       mkdir -p /home/build/.cache/lambdanative/android/support
+       ./configure GNUmedClientLite android
+       make
+    - name: Prepare APK download
+      run: |
+        # Keep the APK and metadata under one artifact root. Uploading paths
+        # from HOME and the workspace together retains nested directories;
+        # Pages then excludes the hidden .cache directory containing the APK.
+        mkdir -p apk-download
+        cp "$HOME"/.cache/lambdanative/packages/GNUmedClientLite-*-android*.apk apk-download/
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: apk
+        if-no-files-found: error
+        path: apk-download/
+
+  makesite:
+    name: fedora
+    runs-on: ubuntu-latest
+    needs: build
+    container:
+      image: fedora:44
+
+    steps:
+    - uses: actions/checkout@v7
+    - run: cat /etc/os-release
+    - name: install dependencies
+      run: |
+       dnf -y install autoconf automake awk diffutils gcc guile-reader-devel guile-commonmark
+       dnf -y install guile30-devel haunt make tar texinfo unzip
+    - name: build site
+      working-directory: website
+      run: haunt build
+    - name: download apk
+      uses: actions/download-artifact@v8
+      with:
+        name: apk
+        path: website/build
+    - name: Upload static files as artifact
+      id: deployment
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: website/build
+        
+  # Deployment job
+  deploy:
+    permissions:
+      pages: write      # to deploy to Pages
+      id-token: write   # to verify the deployment originates from an appropriate source
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: makesite
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
