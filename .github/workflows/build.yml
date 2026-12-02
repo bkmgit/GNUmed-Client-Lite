@@ -26,7 +26,7 @@ jobs:
        dnf -y install sed tar tcl-devel texlive which wget zip
     - name: Get LambdaNative
       run: |
-       git clone https://github.com/bkmgit/lambdanative
+       git clone https://github.com/bkmgit/lambdanative -b libpq --no-single-branch
     - name: setup android
       run: |
        # https://stackoverflow.com/a/77215395
@@ -66,19 +66,12 @@ jobs:
        mkdir -p /home/build/.cache/lambdanative/android/support
        ./configure GNUmedClientLite android
        make
-    - name: Prepare APK download
-      run: |
-        # Keep the APK and metadata under one artifact root. Uploading paths
-        # from HOME and the workspace together retains nested directories;
-        # Pages then excludes the hidden .cache directory containing the APK.
-        mkdir -p apk-download
-        cp "$HOME"/.cache/lambdanative/packages/GNUmedClientLite-*-android*.apk apk-download/
 
     - uses: actions/upload-artifact@v7
       with:
         name: apk
         if-no-files-found: error
-        path: apk-download/
+        path: /github/home/.cache/lambdanative/packages/*.apk
 
   makesite:
     name: fedora
@@ -101,7 +94,7 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         name: apk
-        path: website/build
+        path: website/build/static
     - name: Upload static files as artifact
       id: deployment
       uses: actions/upload-pages-artifact@v5
