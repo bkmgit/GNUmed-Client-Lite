@@ -1,6 +1,10 @@
 ;; SPDX identifier GPL-3.0-or-later
 
 (define db #f)
+(define patient-name "")
+(define patient-names #f)
+(define remote-db-connected #f)
+(define connection-error-message #f)
 
 (define GNUmed-client-lite (list->table `(
   (main
@@ -10,19 +14,107 @@
    (spacer height 10)
    (image file "artwork.png")
    (spacer height 20)
-   (button color ,Black text "Record Vitals" action record-vitals)
+   (button color ,Black text "Record Vitals" action get-patient-name)
    (spacer height 10)
    (button color ,Black text "Export Vitals" action export-vitals)
    (spacer)
   )
+  (get-patient-name
+    "Get Patient Name"
+  ("Back" main)
+  #f
+  (spacer height 5)
+  (button color ,Black text "Get name from GNUmed"
+      action ,(lambda () 'name-from-GNUmed))
+  (spacer height 5)
+  (button color, Black text "Enter name manually"
+      action ,(lambda () 'manual-name-entry))
+  )
+  (manual-name-entry
+    "Enter name manually"
+  ("Cancel" main)
+  #f
+  (spacer height 5)
+  (textentry id name-id name #t location ui)
+  (spacer height 10)
+  (button color, Black text "Store name"
+      action ,(lambda ()
+                 (begin
+		   (set! patient-name (uiget 'name-id ""))
+                   'record-vitals)))
+  )
+ (name-from-GNUmed
+    "Get Patient Names from GNUmed"
+  ("Cancel" main)
+  #f
+  (spacer height 5)
+  (label id info-id text "")
+  (spacer height 5)
+  (label text "Host address")
+  (textentry id host-address-id default "publicdb.gnumed.de" keypad full location ui)
+  (spacer height 5)
+  (label text "Database name")
+  (textentry id database-name-id default "gnumed_v23" keypad full location ui)
+  (spacer height 5)
+  (label text "Server port")
+  (textentry id server-port-id keypad numint default "5432" location ui)
+  (spacer height 5)
+  (label text "User name")
+  (textentry id user-name-id default "any-doc" keypad full location ui)
+  (spacer height 5)
+  (label text "Password")
+  (textentry id password-id password #t default "any-doc" keypad full location ui)
+  (spacer height 5)
+  (button color, Black text "Get names from server"
+      action ,(lambda ()
+                 (let* ((host-address (uiget 'host-address-id "publicdb.gnumed.de"))
+			(database-name (uiget 'database-name-id "gnumed_v23"))
+			(server-port (uiget 'server-port-id "5432"))
+			(user-name (uiget 'user-name-id "any-doc"))
+			(user-password (uiget 'password-id "any-doc"))
+			(conn-info (string-append "dbname="
+                                                   database-name
+                                                   " user="
+                                                   user-name
+                                                   " password="
+                                                   user-password
+                                                   " host="
+                                                   host-address
+                                                   " port="
+                                                   server-port))
+                        (conn (pq-connect conn-info))
+			(conn-status (pq-status conn)))
+                        (if (eq? conn-status CONNECTION_OK)
+                          (let* ((query "SELECT pk_identity, title, firstnames, preferred, lastnames FROM dem.v_active_persons")
+                                 (query-result (pq-query conn query)))
+			    (if (eq? query-result #f)
+			      (set! connection-error-message (pq-error-message conn))
+			      (set! patient-names (let loop ((i 0)(out '()))
+                                                     (if (fx= (length query-result) i) out
+						       (loop (fx+ i 1)
+                                                             (append out (list (string-mapconcat (list-ref query-result i) " ")))))))))
+			  (set! connection-error-message (pq-error-message conn)))
+		        (pq-finish conn))
+                 'select-name))
+  )
+  (select-name
+    "Choose name from GNUmed"
+    ("Cancel" main)
+    #f
+    (spacer height 5)
+    (label text "Choose a name")
+    (spacer height 5)
+;;    (label text ,(lambda () (object->string (length patient-names))))
+;;    ,(lambda ()
+;;       (if (not (eq? connection-error-message #f))
+;;	 '(label text ,(connection-error-message))
+;;	 '(label text ,(patient-name))))
+     (dropdown text "No selection made" id dummy_dd entries ,(lambda  () patient-names))
+    )
   (record-vitals
    "Record Vitals"
-   ("Back" main)
+   ("Cancel" main)
    #f
-   (spacer height 5)
-   (label text "Name")
-   (spacer height 5)
-   (textentry id name-id name #t location ui)
    (spacer height 5)
    (label text "Systolic blood pressure (mm Hg)")
    (spacer height 5)
@@ -46,15 +138,14 @@
    (spacer height 10)
    (button color ,Black text "Save"
       action ,(lambda ()
-                (let* ((name (uiget 'name-id ""))
-                       (blood-pressure-systolic (uiget 'bp-s-id "0"))
+                (let* ((blood-pressure-systolic (uiget 'bp-s-id "0"))
                        (blood-pressure-diastolic (uiget 'bp-d-id "0"))
                        (body-temperature (uiget 'temperature-id "0"))
                        (heart-rate (uiget 'heart-rate-id "0"))
                        (respiratory-rate (uiget 'respiratory-rate-id "0"))
                        (ts (seconds->string (current-seconds) "%Y-%m-%d-%H:%M:%S"))
                        (add-record (string-append "insert into vitalstbl values('"
-                                                    name
+                                                    patient-name
                                                     "',"
                                                     blood-pressure-systolic
                                                     ","
@@ -75,7 +166,7 @@
                               (not (eq? blood-temperature "0"))
                               (not (eq? blood-pressure-diastolic "0")))
                          (sqlite-query db add-record))
-                     (uiset 'name-id "")
+                     (set! patient-name "")
                      (uiset 'bp-s-id "")
                      (uiset 'bp-d-id "")
                      (uiset 'temperature-id "")
