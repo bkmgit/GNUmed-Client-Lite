@@ -85,14 +85,14 @@
                         (conn (pq-connect conn-info))
 			(conn-status (pq-status conn)))
                         (if (eq? conn-status CONNECTION_OK)
-                          (let* ((query "SELECT pk_identity, title, firstnames, preferred, lastnames FROM dem.v_active_persons")
+                          (let* ((query "SELECT pk_patient, title, firstnames, lastnames, preferred_name FROM dem.v_message_inbox WHERE pk_patient IS NOT NULL AND category='clinical'")
                                  (query-result (pq-query conn query)))
 			    (if (eq? query-result #f)
 			      (set! connection-error-message (pq-error-message conn))
 			      (set! patient-names (let loop ((i 0)(out '()))
                                                      (if (fx= (length query-result) i) out
 						       (loop (fx+ i 1)
-                                                             (append out (list (string-mapconcat (list-ref query-result i) " ")))))))))
+                                                             (append out (list (string-mapconcat (list-ref query-result i) ", ")))))))))
 			  (set! connection-error-message (pq-error-message conn)))
 		        (pq-finish conn))
                  'select-name))
@@ -102,19 +102,23 @@
     ("Cancel" main)
     #f
     (spacer height 5)
-    (label text "Choose a name")
+    (label text "Patient id, Title, First name, Last name, Preferred name")
     (spacer height 5)
-;;    (label text ,(lambda () (object->string (length patient-names))))
-;;    ,(lambda ()
-;;       (if (not (eq? connection-error-message #f))
-;;	 '(label text ,(connection-error-message))
-;;	 '(label text ,(patient-name))))
-     (dropdown text "No selection made" id dummy_dd entries ,(lambda  () patient-names))
-    )
+    (dropdown text "Choose a name" id name-gnumed-id location ui entries ,(lambda  () patient-names))
+    (spacer height 5)
+    (button color, Black text "Store choosen name"
+      action ,(lambda ()
+                 (begin
+                   (set! patient-name (uiget 'name-gnumed-id ""))
+		   (if (not (eq? patient-name ""))
+                     'record-vitals))))
+   )
   (record-vitals
    "Record Vitals"
    ("Cancel" main)
    #f
+   (spacer height 5)
+   ,(lambda () `(label text ,(string-append "Vitals for: " patient-name)))
    (spacer height 5)
    (label text "Systolic blood pressure (mm Hg)")
    (spacer height 5)
