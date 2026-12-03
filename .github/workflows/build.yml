@@ -18,13 +18,13 @@ jobs:
     - run: cat /etc/os-release
     - name: install dependencies
       run: |
-       dnf -y install alsa-lib-devel ant autoconf automake bc cmake curl \
-                      gambit-c gcc15 gcc15-c++ git grep ImageMagick-devel \
-                      java-25-openjdk-devel libtool libXext-devel make \
-                      mesa-libGL-devel mesa-libGLU-devel netpbm-devel patch \
-                      perl-FindBin perl-IPC-Cmd perl-Time-Piece portaudio \
-                      python3-sdkmanager sed tar tcl-devel texlive which wget \
-                      zip
+       dnf -y install alsa-lib-devel ant autoconf automake bc bison cmake \
+                      curl gambit-c gcc15 gcc15-c++ git grep \
+                      ImageMagick-devel java-25-openjdk-devel libtool \
+                      libXext-devel make mesa-libGL-devel mesa-libGLU-devel \
+                      netpbm-devel patch perl-FindBin perl-IPC-Cmd \
+                      perl-Time-Piece portaudio python3-sdkmanager sed tar \
+                      tcl-devel texlive which wget zip
     - name: Get LambdaNative
       run: |
        git clone https://github.com/bkmgit/lambdanative -b libpq --no-single-branch
