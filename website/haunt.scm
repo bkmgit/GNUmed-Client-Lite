@@ -68,8 +68,8 @@
       (p  (img (@ (src "static/images/Vitals.png"))))
 
       (h2 "Download")
-      (p (a (@ (href "GNUmedClientLite-0.2-android-api28.apk")
-               (download "GNUmedClientLite-0.2-android-api28.apk"))
+      (p (a (@ (href "GNUmedClientLite-0.02-android-api28.apk")
+               (download "GNUmedClientLite-0.02-android-api28.apk"))
             "Download GNUmed Client Lite for Android (APK)"))
       (p "Source code, is available in the "
          (a (@ (href "https://github.com/bkmgit/GNUmed-Client-Lite/"))
