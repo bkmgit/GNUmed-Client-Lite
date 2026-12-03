@@ -19,7 +19,7 @@ jobs:
     - name: install dependencies
       run: |
        dnf -y install alsa-lib-devel ant autoconf automake bc bison cmake \
-                      curl gambit-c gcc15 gcc15-c++ git grep \
+                      curl flex gambit-c gcc15 gcc15-c++ git grep \
                       ImageMagick-devel java-25-openjdk-devel libtool \
                       libXext-devel make mesa-libGL-devel mesa-libGLU-devel \
                       netpbm-devel patch perl-FindBin perl-IPC-Cmd \
